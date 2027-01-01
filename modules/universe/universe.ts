@@ -1,5 +1,7 @@
 import { SIMULATION_CONFIG } from "@/lib/config/simulation";
 import { appendEvent } from "@/modules/events/log";
+import { ARCHETYPES } from "@/modules/life/archetypes";
+import { simulateLife, type LifeEvent } from "@/modules/life/simulate";
 import { formatSimDuration, syncClock } from "./clock";
 import { randomSeed } from "./rng";
 import type { GenesisFoundation, Universe, UniversalLaw, UniverseSummary } from "./types";
@@ -136,15 +138,40 @@ export function skipGenesis(universe: Universe, now: Date): Universe {
  */
 export function syncUniverse(universe: Universe, now: Date): Universe {
   const result = syncClock(universe.clock, now);
-  let next: Universe = { ...universe, clock: result.clock };
+  const sim = result.clock.simMinutes;
+  const before = lifeCensus(universe);
+  const lifeEvents: LifeEvent[] = [];
+  const starSystems = universe.starSystems.map((system) => ({
+    ...system,
+    planets: system.planets.map((planet) => {
+      const { life, events } = simulateLife(planet, sim);
+      lifeEvents.push(...events);
+      return life === planet.life ? planet : { ...planet, life };
+    }),
+  }));
+  let next: Universe = {
+    ...universe,
+    clock: result.clock,
+    starSystems,
+    simulationVersion: Math.max(universe.simulationVersion, SIMULATION_CONFIG.simulationVersion),
+  };
+  for (const e of lifeEvents) next = appendEvent(next, { type: e.type, category: "life", source: "system", message: e.message, refs: e.refs }, now);
+
   const offlineMinutes = result.offlineRealMs / 60000;
   if (offlineMinutes >= SIMULATION_CONFIG.reportThresholdRealMinutes) {
     const planets = next.starSystems.reduce((n, s) => n + s.planets.length, 0);
     const skipped = result.skippedRealMs > 0 ? " Some of the absence exceeded the catch-up limit and was not simulated." : "";
-    const body =
-      planets > 0
-        ? `Its ${planets} planet(s) continued along their orbits. No life exists yet, so nothing else changed.`
-        : "No worlds or life exist yet, so nothing else changed.";
+    const after = lifeCensus(next);
+    let body: string;
+    if (after.living > 0 || before.living > 0) {
+      const changes = after.lines.length ? ` ${after.lines.join(" ")}` : "";
+      body = `Life went on without you: ${after.living} living species across ${after.planets} world(s).${changes}${lifeEvents.length ? ` ${lifeEvents.length} notable change(s) are listed in the history.` : ""}`;
+    } else {
+      body =
+        planets > 0
+          ? `Its ${planets} planet(s) continued along their orbits. No life exists yet, so nothing else changed.`
+          : "No worlds or life exist yet, so nothing else changed.";
+    }
     next = appendEvent(
       next,
       {
@@ -157,6 +184,25 @@ export function syncUniverse(universe: Universe, now: Date): Universe {
     );
   }
   return next;
+}
+
+/** Living species per planet, for the Creator's Report. */
+function lifeCensus(universe: Universe) {
+  let living = 0;
+  let planets = 0;
+  const lines: string[] = [];
+  for (const s of universe.starSystems) {
+    for (const p of s.planets) {
+      const alive = p.life?.species.filter((x) => x.status !== "extinct") ?? [];
+      if (!alive.length) continue;
+      living += alive.length;
+      planets += 1;
+      if (lines.length < 3) {
+        lines.push(`${p.name}: ${alive.map((x) => `${ARCHETYPES[x.archetype].label.toLowerCase()} ${Math.round(x.fill * 100)}% (${x.status})`).join(", ")}.`);
+      }
+    }
+  }
+  return { living, planets, lines };
 }
 
 function formatRealDuration(ms: number): string {

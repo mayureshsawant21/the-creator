@@ -5,7 +5,7 @@
  */
 export const SIMULATION_CONFIG = {
   /** Version stamped on every save so future migrations can detect old data. */
-  simulationVersion: 1,
+  simulationVersion: 2,
 
   /** Active mode: game minutes that pass per real minute (1 real min = 1 game hour). */
   activeGameMinutesPerRealMinute: 60,
@@ -44,3 +44,29 @@ export const GENERATION_LIMITS = {
 } as const;
 
 export type SpeedMultiplier = (typeof SIMULATION_CONFIG.speedMultipliers)[number];
+
+/** Living Planet balancing (MVP 2). Defaults, tuned for visible change within a play session. */
+export const LIFE_CONFIG = {
+  /** Largest simulation step, in game days. */
+  stepDays: 0.05,
+  /** Bound on steps per sync so long catch-ups stay cheap (steps get longer instead). */
+  maxStepsPerSync: 3000,
+  /** Fraction of a population lost per day at most when it has no food or habitat. */
+  starvationPerDay: 0.6,
+  /** How hard consumers press on what they eat. */
+  grazingPressure: 0.45,
+  /** Below this fill a population is considered extinct. */
+  extinctionFill: 1e-6,
+  /** Growth multiplier for plants and algae while it rains. */
+  rainGrowthBoost: 1.8,
+  /** Microbes emerge naturally this many game days after a suitable planet forms. */
+  emergenceDays: { min: 10, max: 30 },
+  emergenceMinSuitability: 0.35,
+  maxSpeciesPerPlanet: 12,
+  /** How long miracle weather lasts, in game minutes. */
+  miracleWeatherMinutes: 12 * 60,
+  /** Bloom: fraction of habitat capacity added to each plant population. */
+  bloomFill: 0.2,
+  /** Abundance: fraction of habitat capacity added to each animal population. */
+  abundanceFill: 0.1,
+} as const;

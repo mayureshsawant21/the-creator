@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { GENERATION_LIMITS } from "@/lib/config/simulation";
+import { ARCHETYPE_IDS, ARCHETYPES } from "@/modules/life/archetypes";
 import { CLIMATE_PROFILES, SPECTRAL_CLASSES } from "@/modules/universe/types";
 import type { AssistantContext, Interpretation, Interpreter } from "./types";
 
@@ -13,7 +14,7 @@ import type { AssistantContext, Interpretation, Interpreter } from "./types";
  */
 
 const OutputSchema = z.object({
-  action: z.enum(["CREATE_STAR_SYSTEM", "CREATE_PLANET", "NONE"]),
+  action: z.enum(["CREATE_STAR_SYSTEM", "CREATE_PLANET", "INTRODUCE_SPECIES", "NONE"]),
   name: z.string().nullable(),
   starSystem: z.object({ spectralClass: z.enum(SPECTRAL_CLASSES as [string, ...string[]]) }).nullable(),
   planet: z
@@ -24,6 +25,12 @@ const OutputSchema = z.object({
       oceanCoverage: z.number(),
       continentCount: z.number().int(),
       climateProfile: z.enum(CLIMATE_PROFILES as [string, ...string[]]),
+    })
+    .nullable(),
+  species: z
+    .object({
+      planetId: z.string(),
+      archetype: z.enum(ARCHETYPE_IDS as [string, ...string[]]),
     })
     .nullable(),
   assumptions: z.array(z.string()),
@@ -37,12 +44,16 @@ You translate the player's natural-language request into ONE structured creation
 Supported actions:
 - CREATE_STAR_SYSTEM: fill "starSystem.spectralClass" (one of ${SPECTRAL_CLASSES.join(", ")}; red dwarf=M, orange=K, Sun-like/yellow=G, white=A, blue=B, blue giant=O).
 - CREATE_PLANET: fill "planet" with systemId (must be an id from the provided star systems), radiusEarth (${GENERATION_LIMITS.planetRadiusEarth.min}-${GENERATION_LIMITS.planetRadiusEarth.max}), moonCount (0-${GENERATION_LIMITS.maxMoonsPerPlanet}), oceanCoverage (0-1 fraction), continentCount (0-${GENERATION_LIMITS.maxContinents}), climateProfile (${CLIMATE_PROFILES.join(", ")}).
+- INTRODUCE_SPECIES: fill "species" with planetId (an id from the provided planets) and archetype, one of:
+${ARCHETYPE_IDS.map((a) => `  ${a}: ${ARCHETYPES[a].label} (${ARCHETYPES[a].habitat}${ARCHETYPES[a].eats.length ? `, eats ${ARCHETYPES[a].eats.join("/")}` : ""})`).join("\n")}
+  Use the selected planet when none is named. For "start life" pick the simplest archetype listed in that planet's "suitable" that is not already in "living". One species per proposal; list the rest in "unsatisfied". Only set "name" for a species when the player names it.
 - NONE: when the request is unsupported, ambiguous (e.g. several star systems and none selected or named), or asks to change protected things.
 
 Rules:
 - Set "name" to the name the player gave, or null to let the game generate one.
 - Record every value you had to infer in "assumptions" (short sentences).
-- Record parts of the request you cannot satisfy in "unsatisfied". Life (forests, animals, people, civilisations) is not simulated yet: mention it there and create only the physical world.
+- Record parts of the request you cannot satisfy in "unsatisfied". A new planet is created without life; life is introduced afterwards with INTRODUCE_SPECIES. Intelligent life (people, civilisations) is not simulated yet.
+- Miracles (rain, lightning, bloom) are performed by the player from a planet's surface view; use NONE and say so.
 - If no star system exists and the player asks for a planet, propose CREATE_STAR_SYSTEM instead and explain in "unsatisfied".
 - Universal laws, karma, souls, judgement and the afterlife are protected. Never propose changes to them; use NONE and explain.
 - Do not resolve contradictions silently (e.g. continents on a 100% ocean world): keep the player's values so the game can explain the conflict, and mention it in "message".
@@ -88,6 +99,9 @@ export class ClaudeInterpreter implements Interpreter {
     if (out.action === "CREATE_PLANET" && out.planet) {
       const { systemId, ...parameters } = out.planet;
       return { ...base, command: { type: "CREATE_PLANET", systemId, name: out.name ?? "", seed, parameters } };
+    }
+    if (out.action === "INTRODUCE_SPECIES" && out.species) {
+      return { ...base, command: { type: "INTRODUCE_SPECIES", planetId: out.species.planetId, archetype: out.species.archetype, ...(out.name ? { name: out.name } : {}) } };
     }
     return { ...base, command: null };
   }

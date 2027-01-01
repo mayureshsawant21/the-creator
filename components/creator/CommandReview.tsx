@@ -34,10 +34,14 @@ export function CommandReview({ title, preview, errors, warnings, assumptions = 
               <dd className="text-ink">{d.value}</dd>
             </div>
           ))}
-          <dt className="text-dim">Simulation cost</dt>
-          <dd className="text-ink">
-            +{preview.objectsAdded} object{preview.objectsAdded === 1 ? "" : "s"} ({preview.objectsInUniverse + preview.objectsAdded}/{preview.objectBudget} of the object budget)
-          </dd>
+          {preview.objectsAdded > 0 && (
+            <>
+              <dt className="text-dim">Simulation cost</dt>
+              <dd className="text-ink">
+                +{preview.objectsAdded} object{preview.objectsAdded === 1 ? "" : "s"} ({preview.objectsInUniverse + preview.objectsAdded}/{preview.objectBudget} of the object budget)
+              </dd>
+            </>
+          )}
         </dl>
       )}
 

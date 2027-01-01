@@ -1,4 +1,5 @@
 import { generateName } from "@/modules/cosmos/generation";
+import { ARCHETYPES, type SpeciesArchetype } from "@/modules/life/archetypes";
 import type { ClimateProfile, SpectralClass } from "@/modules/universe/types";
 import type { AssistantContext, Interpretation, Interpreter } from "./types";
 
@@ -85,6 +86,21 @@ function detectSpectral(text: string): { cls: SpectralClass; reason: string } | 
 }
 
 const LIFE_WORDS = /\b(forests?|trees?|plants?|vegetation|life|animals?|creatures?|species|people|humans?|civili[sz]ations?|cities|inhabitants?)\b/;
+const INTELLIGENT_WORDS = /\b(people|humans?|civili[sz]ations?|cities|villages?|tribes?|intelligent|inhabitants?)\b/;
+
+/** Words for each species archetype, in food-chain order (producers first). */
+const SPECIES_WORDS: [SpeciesArchetype, RegExp][] = [
+  ["microbes", /\b(microbes?|bacteria|cells?|single[- ]celled|microbial|primordial)\b/],
+  ["algae", /\b(algae|seaweed|plankton|kelp)\b/],
+  ["grasses", /\b(grass(es|land|lands)?|moss(es)?|meadows?|plants|vegetation|greenery)\b/],
+  ["forest", /\b(forests?|trees?|woods?|woodlands?|jungles?)\b/],
+  ["fish", /\b(fish(es)?|shoals?)\b/],
+  ["grazers", /\b(herds?|grazers?|grazing|herbivores?|deer|cattle|antelopes?|animals?|creatures?)\b/],
+  ["predators", /\b(predators?|hunters?|wolves|wolf|carnivores?|lions?|tigers?)\b/],
+  ["sea-hunters", /\b(sharks?|whales?|orcas?|sea hunters?|sea predators?)\b/],
+];
+const GENERIC_LIFE = /\b(life|living things|species|biology|ecosystem)\b/;
+const MIRACLE_WORDS = /\b(rain|storm|lightning|thunder|bloom|miracle|calm the|clear the sky|abundance)\b/;
 const PROTECTED_WORDS = /\b(karma|karmic|soul|souls|afterlife|judg(e)?ment|salvation|moksha|universal law|laws? of)\b/;
 
 export class MockInterpreter implements Interpreter {
@@ -105,8 +121,19 @@ export class MockInterpreter implements Interpreter {
       };
     }
 
+    const createsWorld = /\b(create|make|form|build|add|generate|new)\b[^.]*\b(planet|world)\b/.test(text) && !/\b(on|to|for|in) (this|the|my|that) (planet|world)\b/.test(text);
     const wantsPlanet = /\b(planet|world|moon[s]? around)\b/.test(text);
     const wantsStar = /\b(star system|solar system|star|sun)\b/.test(text);
+    const mentionsSpecies = SPECIES_WORDS.some(([, re]) => re.test(text)) || GENERIC_LIFE.test(text);
+
+    if (!createsWorld && MIRACLE_WORDS.test(text) && !mentionsSpecies) {
+      return {
+        ...base,
+        command: null,
+        message: "Miracles are performed in person: select a planet, choose “Descend to surface”, and use the Miracles bar there. Every miracle is confirmed and logged.",
+      };
+    }
+    if (!createsWorld && (mentionsSpecies || INTELLIGENT_WORDS.test(text))) return this.life(rawText, text, context, base);
 
     if (wantsPlanet) return this.planet(rawText, text, context, seed, base);
     if (wantsStar) return this.starSystem(rawText, text, seed, base);
@@ -197,7 +224,7 @@ export class MockInterpreter implements Interpreter {
     if (moons === null) assumptions.push("No moons mentioned: using 0 moons.");
 
     if (LIFE_WORDS.test(text)) {
-      unsatisfied.push("Life (forests, plants, creatures or people) is not simulated yet. It arrives with the Living Planet milestone; this proposal creates only the physical world.");
+      unsatisfied.push("This proposal creates only the physical world. Once it exists, ask me to introduce life on it (for example “plant forests on this world”) or use the Life panel.");
     }
 
     const name = detectName(raw);
@@ -216,6 +243,61 @@ export class MockInterpreter implements Interpreter {
         parameters: { radiusEarth, moonCount, oceanCoverage, continentCount, climateProfile: climate },
       },
       message: `I prepared a planet proposal: ${finalName} in ${system.name}. Review the parameters and approve to create it.`,
+    };
+  }
+
+  private life(raw: string, text: string, context: AssistantContext, base: Omit<Interpretation, "command" | "message">): Interpretation {
+    const assumptions = [...base.assumptions];
+    const unsatisfied = [...base.unsatisfied];
+    if (INTELLIGENT_WORDS.test(text)) {
+      unsatisfied.push("Intelligent life (people, tribes, civilisations) is not simulated yet. It arrives with the Intelligent Life milestone.");
+    }
+
+    // Which planet?
+    const escape = (v: string) => v.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    let planet = context.planets.find((p) => new RegExp(`\\b${escape(p.name)}\\b`).test(text));
+    if (!planet && context.selectedPlanetId) {
+      planet = context.planets.find((p) => p.id === context.selectedPlanetId);
+      if (planet) assumptions.push(`On the selected planet, ${planet.name}.`);
+    }
+    if (!planet && context.planets.length === 1) {
+      planet = context.planets[0];
+      assumptions.push(`On ${planet!.name}, the only planet.`);
+    }
+    if (!planet) {
+      return {
+        ...base,
+        unsatisfied,
+        command: null,
+        message: context.planets.length
+          ? `Which planet should receive this life? Select one or name it: ${context.planets.map((p) => p.name).join(", ")}.`
+          : "Life needs a world to live on, and no planet exists yet. Create a planet first.",
+      };
+    }
+
+    const requested = SPECIES_WORDS.filter(([, re]) => re.test(text)).map(([a]) => a);
+    let archetype: SpeciesArchetype | undefined = requested.find((a) => !planet!.living.includes(a));
+    if (!archetype && requested.length === 0) {
+      // "Start life": begin with the simplest life this world can hold.
+      const order: SpeciesArchetype[] = ["microbes", "algae", "grasses", "forest", "fish", "grazers", "predators", "sea-hunters"];
+      archetype = order.find((a) => planet!.suitable.includes(a) && !planet!.living.includes(a));
+      if (archetype) assumptions.push(`No particular species named: starting with ${ARCHETYPES[archetype].label.toLowerCase()}, the next step of life this world can support.`);
+    }
+    if (!archetype) {
+      const already = requested.length ? requested.map((a) => ARCHETYPES[a].label.toLowerCase()).join(", ") : "every kind of life I can introduce";
+      return { ...base, unsatisfied, command: null, message: `${planet.name} already has ${already}. Try a miracle such as Bloom or Abundance from the surface view to help them.` };
+    }
+    const others = requested.filter((a) => a !== archetype && !planet!.living.includes(a));
+    if (others.length) {
+      unsatisfied.push(`One species per proposal: after approving this one, ask again for ${others.map((a) => ARCHETYPES[a].label.toLowerCase()).join(" and ")}.`);
+    }
+    const name = detectName(raw);
+    return {
+      ...base,
+      assumptions,
+      unsatisfied,
+      command: { type: "INTRODUCE_SPECIES", planetId: planet.id, archetype, ...(name ? { name } : {}) },
+      message: `I prepared a proposal to introduce ${ARCHETYPES[archetype].label.toLowerCase()} on ${planet.name}. Review it and approve to bring it to life.`,
     };
   }
 }

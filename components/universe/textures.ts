@@ -12,7 +12,7 @@ export function planetTexture(planet: Planet): THREE.DataTexture {
   const key = `${planet.id}:${planet.seed}`;
   const cached = planetCache.get(key);
   if (cached) return cached;
-  const map = generateSurfaceMap(planet.seed, planet.parameters, 256, 128);
+  const map = generateSurfaceMap(planet.seed, planet.parameters, 512, 256);
   // Surface map rows run north->south; DataTexture rows run bottom->top.
   const flipped = new Uint8Array(map.pixels.length);
   const row = map.width * 4;

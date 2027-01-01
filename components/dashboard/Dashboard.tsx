@@ -5,6 +5,7 @@ import { api } from "@/lib/client/api";
 import { findSelected, useGame } from "@/lib/client/store";
 import { ZOOM_EVENT } from "@/components/universe/CosmicScene";
 import { SceneViewport } from "@/components/universe/SceneViewport";
+import { SurfaceView } from "@/components/surface/SurfaceView";
 import { AssistantPanel } from "./AssistantPanel";
 import { EventsPanel } from "./EventsPanel";
 import { Inspector } from "./Inspector";
@@ -59,7 +60,7 @@ function ViewControls() {
 }
 
 export function Dashboard() {
-  const { universe, setUniverse, overview, lastError, clearError, reducedMotion, panel, setPanel, selection } = useGame();
+  const { universe, setUniverse, overview, lastError, clearError, reducedMotion, panel, setPanel, selection, inspectorOpen, surface, setSurface } = useGame();
   const [eventsOpen, setEventsOpen] = useState(false);
   const [seenEvents, setSeenEvents] = useState(universe.events.length);
   const idRef = useRef(universe.id);
@@ -84,22 +85,25 @@ export function Dashboard() {
       if (e.key !== "Escape") return;
       const target = e.target as HTMLElement | null;
       if (target && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) return;
-      overview();
+      if (surface) setSurface(null);
+      else overview();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [overview]);
+  }, [overview, surface, setSurface]);
 
   const unread = eventsOpen ? 0 : Math.max(0, universe.events.length - seenEvents);
   const empty = universe.starSystems.length === 0;
 
   return (
     <main className={`relative h-dvh w-full overflow-hidden bg-void ${reducedMotion ? "reduced-motion" : ""}`}>
-      <div className="absolute inset-0">
+      {/* The cosmic view stays mounted (hidden) while on the surface, so returning is instant. */}
+      <div className={`absolute inset-0 ${surface ? "invisible" : ""}`} aria-hidden={surface ? true : undefined}>
         <SceneViewport />
       </div>
+      {surface && <SurfaceView />}
 
-      <div className="pointer-events-none absolute inset-0 flex flex-col gap-2 p-2 sm:p-3">
+      <div className={`pointer-events-none absolute inset-0 flex flex-col gap-2 p-2 sm:p-3 ${surface ? "hidden" : ""}`}>
         <TopBar
           eventsOpen={eventsOpen}
           unread={unread}
@@ -136,7 +140,7 @@ export function Dashboard() {
           </div>
 
           <div
-            className={`flex min-h-0 flex-col items-end gap-2 ${eventsOpen || selection ? "max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-40 max-sm:max-h-[75dvh] max-sm:p-2" : ""} ${eventsOpen ? "max-sm:top-0 max-sm:max-h-none max-sm:bg-void/95" : ""}`}
+            className={`flex min-h-0 flex-col items-end gap-2 ${eventsOpen || (selection && inspectorOpen) ? "max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-40 max-sm:max-h-[75dvh] max-sm:p-2" : ""} ${eventsOpen ? "max-sm:top-0 max-sm:max-h-none max-sm:bg-void/95" : ""}`}
           >
             {eventsOpen ? (
               <EventsPanel
@@ -146,7 +150,7 @@ export function Dashboard() {
                 }}
               />
             ) : (
-              selection && <Inspector />
+              selection && inspectorOpen && <Inspector />
             )}
           </div>
         </div>

@@ -6,7 +6,7 @@ export const NAV_ITEMS: { id: PanelId; label: string; icon: string; available: b
   { id: "observatory", label: "Observatory", icon: "◎", available: true },
   { id: "genesis", label: "Genesis", icon: "✦", available: true },
   { id: "worlds", label: "Worlds", icon: "◐", available: true },
-  { id: "life", label: "Life", icon: "❦", available: false },
+  { id: "life", label: "Life", icon: "❦", available: true },
   { id: "civilisation", label: "Civilisation", icon: "⌂", available: false },
   { id: "laws", label: "Universal Laws", icon: "⚖", available: true },
   { id: "spiritual", label: "Spiritual Realm", icon: "✧", available: false },

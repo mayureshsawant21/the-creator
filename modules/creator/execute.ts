@@ -1,6 +1,8 @@
 import { generatePlanet, generateStarSystem } from "@/modules/cosmos/generation";
 import { appendEvent } from "@/modules/events/log";
 import type { ClimateProfile, EventSource, SpectralClass, Universe } from "@/modules/universe/types";
+import { applyIntroduceSpecies, applyMiracle } from "@/modules/life/execute";
+import { findPlanet, updatePlanet } from "@/modules/life/rules";
 import { parseCommand, type CreatorCommand } from "./commands";
 import { validateCommandRules } from "./rules";
 
@@ -54,6 +56,27 @@ export function executeCommand(
       now,
     );
     return { universe: next, createdId: id, message };
+  }
+
+  if (command.type === "INTRODUCE_SPECIES" || command.type === "PERFORM_MIRACLE") {
+    const { planet, system } = findPlanet(universe, command.planetId)!;
+    const baseRefs = { ...refs, systemId: system.id, planetId: planet.id };
+    if (command.type === "INTRODUCE_SPECIES") {
+      const r = applyIntroduceSpecies(planet, command, sim);
+      const next = appendEvent(
+        updatePlanet(universe, planet.id, () => r.planet),
+        { type: "SPECIES_INTRODUCED", category: "life", source, message: r.message, refs: { ...baseRefs, speciesId: r.species.id } },
+        now,
+      );
+      return { universe: next, createdId: r.species.id, message: r.message };
+    }
+    const r = applyMiracle(planet, command, sim);
+    const next = appendEvent(
+      updatePlanet(universe, planet.id, () => r.planet),
+      { type: "MIRACLE_PERFORMED", category: "miracle", source, message: r.message, refs: { ...baseRefs, miracle: command.miracle } },
+      now,
+    );
+    return { universe: next, createdId: planet.id, message: r.message };
   }
 
   const system = universe.starSystems.find((s) => s.id === command.systemId)!;

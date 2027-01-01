@@ -1,6 +1,7 @@
 import { GENERATION_LIMITS } from "@/lib/config/simulation";
 import { generatePlanet, generateStar } from "@/modules/cosmos/generation";
 import type { ClimateProfile, SpectralClass, Universe } from "@/modules/universe/types";
+import { previewIntroduceSpecies, previewMiracle, validateIntroduceSpecies, validateMiracle } from "@/modules/life/rules";
 import type { CreatorCommand } from "./commands";
 
 /**
@@ -96,6 +97,13 @@ export function validateCommandRules(universe: Universe, command: CreatorCommand
     if (radiusEarth < 0.5 && command.parameters.moonCount > 2) warnings.push("A very small planet holding many moons is unusual but allowed.");
   }
 
+  if (command.type === "INTRODUCE_SPECIES" || command.type === "PERFORM_MIRACLE") {
+    if (!universe.genesis.established.time) errors.push("Life needs time to unfold. Establish the Law of Time in Genesis first.");
+    const r = command.type === "INTRODUCE_SPECIES" ? validateIntroduceSpecies(universe, command) : validateMiracle(universe, command);
+    errors.push(...r.errors);
+    warnings.push(...r.warnings);
+  }
+
   const budgetAfter = countObjects(universe) + objectsAddedBy(command);
   if (budgetAfter > GENERATION_LIMITS.objectBudget) {
     errors.push(`This would exceed the universe object budget (${budgetAfter}/${GENERATION_LIMITS.objectBudget}).`);
@@ -105,7 +113,9 @@ export function validateCommandRules(universe: Universe, command: CreatorCommand
 }
 
 export function objectsAddedBy(command: CreatorCommand): number {
-  return command.type === "CREATE_STAR_SYSTEM" ? 1 : 1 + command.parameters.moonCount;
+  if (command.type === "CREATE_STAR_SYSTEM") return 1;
+  if (command.type === "CREATE_PLANET") return 1 + command.parameters.moonCount;
+  return 0;
 }
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
@@ -131,6 +141,8 @@ export function previewCommand(universe: Universe, command: CreatorCommand): Com
       ],
     };
   }
+  if (command.type === "INTRODUCE_SPECIES") return { ...base, ...previewIntroduceSpecies(universe, command) };
+  if (command.type === "PERFORM_MIRACLE") return { ...base, ...previewMiracle(universe, command) };
   const system = universe.starSystems.find((s) => s.id === command.systemId);
   const p = command.parameters;
   const details = [

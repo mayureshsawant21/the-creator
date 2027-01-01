@@ -73,3 +73,43 @@ describe("mock Creator Assistant", () => {
     expect(r.command).toBeNull();
   });
 });
+
+describe("mock Creator Assistant: life", () => {
+  function withPlanet() {
+    const { universe, systemId } = universeWithSystem();
+    const r = executeCommand(
+      universe,
+      { type: "CREATE_PLANET", systemId, name: "Terra", seed: 7, parameters: { radiusEarth: 1, moonCount: 1, oceanCoverage: 0.7, continentCount: 3, climateProfile: "temperate" } },
+      "creator-manual",
+      T0,
+    );
+    return { universe: r.universe, planetId: r.createdId, systemId };
+  }
+
+  it("starts life with the simplest species the selected planet can hold", async () => {
+    const { universe, planetId, systemId } = withPlanet();
+    const r = await mock.interpret("start life on this planet", buildContext(universe, systemId, planetId), 1);
+    expect(r.command).toEqual({ type: "INTRODUCE_SPECIES", planetId, archetype: "microbes" });
+    expect(validateCommandRules(universe, parseCommand(r.command).command!).ok).toBe(true);
+  });
+
+  it("maps everyday words to species and notes extra requests", async () => {
+    const { universe, planetId } = withPlanet();
+    const r = await mock.interpret("plant forests and add deer on Terra", buildContext(universe, null), 1);
+    expect(r.command).toMatchObject({ archetype: "forest", planetId });
+    expect(r.unsatisfied.join(" ")).toMatch(/grazing herds/);
+  });
+
+  it("says intelligent life is not simulated yet", async () => {
+    const { universe, planetId } = withPlanet();
+    const r = await mock.interpret("create people on Terra", buildContext(universe, null, planetId), 1);
+    expect(r.unsatisfied.join(" ")).toMatch(/Intelligent life/);
+  });
+
+  it("points miracles to the surface view", async () => {
+    const { universe, planetId } = withPlanet();
+    const r = await mock.interpret("make it rain", buildContext(universe, null, planetId), 1);
+    expect(r.command).toBeNull();
+    expect(r.message).toMatch(/Descend to surface/);
+  });
+});

@@ -1,4 +1,5 @@
 import type { SpeedMultiplier } from "@/lib/config/simulation";
+import type { SpeciesArchetype } from "@/modules/life/archetypes";
 
 /** ISO-8601 UTC timestamp string. */
 export type IsoTime = string;
@@ -93,6 +94,43 @@ export interface PlanetDerived {
   inHabitableZone: boolean;
 }
 
+export type SpeciesStatus = "growing" | "thriving" | "declining" | "endangered" | "extinct";
+
+export interface Species {
+  id: string;
+  archetype: SpeciesArchetype;
+  name: string;
+  /** "created" by the Creator, or "emerged" through natural processes. */
+  origin: "created" | "emerged";
+  introducedAtSimMinutes: number;
+  /** Population as a fraction (0-1) of the planet's maximum for this archetype. */
+  fill: number;
+  /** Change in fill per game day over the last simulated stretch. */
+  trendPerDay: number;
+  status: SpeciesStatus;
+  /** True once the population has reached half of what its habitat can hold. */
+  established: boolean;
+  extinctAtSimMinutes: number | null;
+}
+
+export interface LifeEffect {
+  kind: "rain" | "calm";
+  untilSimMinutes: number;
+  /** Where on the planet the miracle was performed (degrees). */
+  lat: number;
+  lon: number;
+}
+
+/** Biological state of a planet (GDD §9.3). Absent on planets from older saves. */
+export interface PlanetLife {
+  species: Species[];
+  /** Sim time up to which populations have been simulated. */
+  lastSimMinutes: number;
+  effects: LifeEffect[];
+  /** Natural emergence was checked and either happened or was ruled out. */
+  emergenceResolved: boolean;
+}
+
 export interface Planet {
   id: string;
   name: string;
@@ -102,6 +140,7 @@ export interface Planet {
   parameters: PlanetParameters;
   derived: PlanetDerived;
   moons: Moon[];
+  life?: PlanetLife;
 }
 
 export interface StarSystem {
@@ -116,7 +155,7 @@ export interface StarSystem {
 }
 
 export type EventSource = "system" | "creator-manual" | "creator-assistant";
-export type EventCategory = "genesis" | "creation" | "simulation" | "assistant" | "report";
+export type EventCategory = "genesis" | "creation" | "simulation" | "assistant" | "report" | "life" | "miracle";
 
 export interface UniverseEvent {
   id: string;

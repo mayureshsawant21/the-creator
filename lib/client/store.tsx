@@ -7,6 +7,8 @@ import { ApiError, type ServerInfo } from "./api";
 export type Selection = { kind: "system"; id: string } | { kind: "planet"; systemId: string; id: string } | null;
 export type PanelId = "observatory" | "genesis" | "worlds" | "life" | "civilisation" | "laws" | "spiritual" | "settings";
 export type SaveStatus = "saved" | "saving" | "error";
+/** Ground-level view of one place on a planet (GDD §3.3 levels 5-6). */
+export type SurfaceTarget = { systemId: string; planetId: string; lat: number; lon: number };
 
 interface GameState {
   universe: Universe;
@@ -17,9 +19,14 @@ interface GameState {
   saveStatus: SaveStatus;
   lastError: string | null;
   reducedMotion: boolean;
+  /** The inspector can be closed without losing the selection (the camera stays put). */
+  inspectorOpen: boolean;
+  surface: SurfaceTarget | null;
 }
 
 interface GameActions {
+  closeInspector: () => void;
+  setSurface: (s: SurfaceTarget | null) => void;
   setUniverse: (u: Universe) => void;
   select: (s: Selection, focus?: boolean) => void;
   overview: () => void;
@@ -53,6 +60,8 @@ export function GameProvider({
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("saved");
   const [lastError, setLastError] = useState<string | null>(null);
   const [reducedMotion, setReducedMotion] = useState(initialReducedMotion);
+  const [inspectorOpen, setInspectorOpen] = useState(true);
+  const [surface, setSurface] = useState<SurfaceTarget | null>(null);
 
   const setUniverse = useCallback((u: Universe) => {
     // Ignore out-of-order responses carrying an older revision.
@@ -87,22 +96,27 @@ export function GameProvider({
       saveStatus,
       lastError,
       reducedMotion,
+      inspectorOpen,
+      surface,
       setUniverse,
       select: (s: Selection, focus = true) => {
         setSelection(s);
+        setInspectorOpen(true);
         if (focus) setFocusRequest((n) => n + 1);
       },
       overview: () => {
         setSelection(null);
         setFocusRequest((n) => n + 1);
       },
+      closeInspector: () => setInspectorOpen(false),
+      setSurface,
       setPanel,
       setReducedMotion,
       mutate,
       clearError: () => setLastError(null),
       switchUniverse: onSwitchUniverse,
     }),
-    [universe, info, selection, focusRequest, panel, saveStatus, lastError, reducedMotion, setUniverse, mutate, onSwitchUniverse],
+    [universe, info, selection, focusRequest, panel, saveStatus, lastError, reducedMotion, inspectorOpen, surface, setUniverse, mutate, onSwitchUniverse],
   );
 
   return <GameContext.Provider value={value}>{children}</GameContext.Provider>;

@@ -5,6 +5,7 @@ import { getRepository } from "@/modules/persistence";
 import { NotFoundError } from "@/modules/persistence/repository";
 import { parseCommand } from "@/modules/creator/commands";
 import { previewCommand, validateCommandRules } from "@/modules/creator/rules";
+import { syncUniverse } from "@/modules/universe/universe";
 
 export const dynamic = "force-dynamic";
 
@@ -16,8 +17,10 @@ const Body = z.object({ command: z.unknown() });
 export const POST = handle(async (request: Request, ctx: Ctx) => {
   const { id } = await ctx.params;
   const body = await readJson(request, Body);
-  const universe = await getRepository().get(id);
-  if (!universe) throw new NotFoundError("Universe not found.");
+  const stored = await getRepository().get(id);
+  if (!stored) throw new NotFoundError("Universe not found.");
+  // Preview against current populations; nothing is saved here.
+  const universe = syncUniverse(stored, new Date());
   const parsed = parseCommand(body.command);
   if (!parsed.ok || !parsed.command) {
     return NextResponse.json({ valid: false, errors: parsed.errors, warnings: [], preview: null });

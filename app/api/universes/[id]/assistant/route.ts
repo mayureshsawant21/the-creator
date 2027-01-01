@@ -9,6 +9,7 @@ import { appendEvent } from "@/modules/events/log";
 import { getRepository } from "@/modules/persistence";
 import { NotFoundError } from "@/modules/persistence/repository";
 import { randomSeed } from "@/modules/universe/rng";
+import { syncUniverse } from "@/modules/universe/universe";
 import type { AssistantProposal } from "@/modules/universe/types";
 
 export const dynamic = "force-dynamic";
@@ -18,6 +19,7 @@ type Ctx = { params: Promise<{ id: string }> };
 const Body = z.object({
   text: z.string().trim().min(1, "Type a request for the assistant.").max(600, "Requests can be at most 600 characters."),
   selectedSystemId: z.string().nullable().optional(),
+  selectedPlanetId: z.string().nullable().optional(),
 });
 
 const limiter = createRateLimiter(12, 60_000);
@@ -35,7 +37,7 @@ export const POST = handle(async (request: Request, ctx: Ctx) => {
   // Interpret outside the lock: an AI call can take seconds.
   const snapshot = await getRepository().get(id);
   if (!snapshot) throw new NotFoundError("Universe not found.");
-  const interpretation = await interpretRequest(body.text, buildContext(snapshot, body.selectedSystemId ?? null), randomSeed());
+  const interpretation = await interpretRequest(body.text, buildContext(syncUniverse(snapshot, new Date()), body.selectedSystemId ?? null, body.selectedPlanetId ?? null), randomSeed());
 
   const { universe, result } = await withUniverse(id, (u, now) => {
     let errors: string[] = [];

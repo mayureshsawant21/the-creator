@@ -8,9 +8,9 @@ import type { ClimateProfile, PlanetParameters } from "@/modules/universe/types"
  * `oceanCoverage`. Pure function => same planet always looks the same.
  */
 
-type Rgb = [number, number, number];
+export type Rgb = [number, number, number];
 
-interface Palette {
+export interface Palette {
   deepWater: Rgb;
   shallowWater: Rgb;
   lowland: Rgb;
@@ -20,7 +20,7 @@ interface Palette {
   iceLatitude: number;
 }
 
-const PALETTES: Record<ClimateProfile, Palette> = {
+export const PALETTES: Record<ClimateProfile, Palette> = {
   temperate: { deepWater: [12, 42, 92], shallowWater: [28, 92, 150], lowland: [62, 118, 58], highland: [118, 112, 74], peak: [230, 230, 235], iceLatitude: 0.82 },
   tropical: { deepWater: [8, 50, 100], shallowWater: [24, 130, 160], lowland: [34, 112, 44], highland: [86, 120, 52], peak: [160, 150, 110], iceLatitude: 0.95 },
   arid: { deepWater: [20, 50, 90], shallowWater: [50, 110, 140], lowland: [196, 158, 98], highland: [160, 104, 62], peak: [120, 78, 52], iceLatitude: 0.93 },
@@ -56,7 +56,7 @@ function valueNoise3(x: number, y: number, z: number, seed: number): number {
   );
 }
 
-function fbm(x: number, y: number, z: number, seed: number, octaves = 5): number {
+export function fbm(x: number, y: number, z: number, seed: number, octaves = 5): number {
   let amplitude = 0.5;
   let frequency = 1;
   let sum = 0;
@@ -82,6 +82,11 @@ export interface SurfaceMap {
   pixels: Uint8ClampedArray;
   /** Fraction of pixels (area-weighted) below sea level. */
   measuredOceanFraction: number;
+  /** Raw elevation per pixel (same layout as pixels) and the sea level that splits land from water. */
+  elevation: Float32Array;
+  seaLevel: number;
+  minElevation: number;
+  maxElevation: number;
 }
 
 export function generateSurfaceMap(
@@ -159,7 +164,42 @@ export function generateSurfaceMap(
     }
   }
 
-  return { width, height, pixels, measuredOceanFraction: accumulated / totalWeight };
+  return { width, height, pixels, measuredOceanFraction: accumulated / totalWeight, elevation, seaLevel, minElevation, maxElevation };
+}
+
+/**
+ * Elevation relative to sea level at a point (degrees; lon 0-360 increasing
+ * eastward, matching map columns), bilinearly interpolated and normalised so
+ * that 1 is the highest peak and -1 the deepest sea floor.
+ */
+export function sampleElevation(map: SurfaceMap, lat: number, lon: number): number {
+  const x = ((((lon % 360) + 360) % 360) / 360) * map.width - 0.5;
+  const y = ((90 - Math.max(-89.9, Math.min(89.9, lat))) / 180) * map.height - 0.5;
+  const x0 = Math.floor(x);
+  const y0 = Math.max(0, Math.min(map.height - 2, Math.floor(y)));
+  const tx = x - x0;
+  const ty = Math.max(0, Math.min(1, y - y0));
+  const at = (i: number, j: number) => map.elevation[j * map.width + (((i % map.width) + map.width) % map.width)]!;
+  const e = (at(x0, y0) * (1 - tx) + at(x0 + 1, y0) * tx) * (1 - ty) + (at(x0, y0 + 1) * (1 - tx) + at(x0 + 1, y0 + 1) * tx) * ty;
+  return e >= map.seaLevel
+    ? (e - map.seaLevel) / Math.max(1e-6, map.maxElevation - map.seaLevel)
+    : -(map.seaLevel - e) / Math.max(1e-6, map.seaLevel - map.minElevation);
+}
+
+/** A good default landing spot: the land point closest to the sea (a coast), or the equator on ocean worlds. */
+export function suggestLanding(map: SurfaceMap): { lat: number; lon: number } {
+  let best = { lat: 0, lon: 0, score: Infinity };
+  for (let j = Math.floor(map.height * 0.2); j < map.height * 0.8; j += 2) {
+    for (let i = 0; i < map.width; i += 2) {
+      const lat = 90 - ((j + 0.5) / map.height) * 180;
+      const lon = ((i + 0.5) / map.width) * 360;
+      const e = sampleElevation(map, lat, lon);
+      if (e <= 0) continue;
+      const score = e + Math.abs(lat) / 300;
+      if (score < best.score) best = { lat, lon, score };
+    }
+  }
+  return { lat: Math.round(best.lat * 10) / 10, lon: Math.round(best.lon * 10) / 10 };
 }
 
 /** Deterministic background starfield for the cosmic scene. */

@@ -6,7 +6,16 @@
 
 A browser-based, persistent universe simulation. The full product specification lives in [`docs/GDD.md`](docs/GDD.md).
 
-This repository currently implements **MVP 1: Genesis and Cosmic Observatory** (GDD §15, §22.3). Later milestones (living planets, intelligent life, society and karma, the spiritual system, large-scale persistence) are not built yet, and the UI marks them as coming later.
+This repository implements **MVP 1: Genesis and Cosmic Observatory** (GDD §15, §22.3) and the first part of **MVP 2: Living Planet**: life on planets, a ground-level surface view, and miracles. Later milestones (intelligent life, society and karma, the spiritual system, large-scale persistence) are not built yet, and the UI marks them as coming later.
+
+## Life, the surface and miracles
+
+- **Starting life.** Open **Life** in the left menu, or select a planet and use **Life on …** in its info box. Introduce any of eight species types: microbes, ocean algae, grasses, forests, fish, grazing herds, predators and sea hunters. Each one goes through preview → confirm, like every other creation. You can also ask the assistant, for example "start life on this planet" or "add fish to the oceans of Terra Nova". On a suitable world, simple microbes also appear naturally 10–30 game days after it forms.
+- **Populations.** Each species grows toward the capacity its habitat allows (climate × temperature). Animals need food: grazers eat plants, predators eat grazers. Populations can decline, become endangered or die out. The simulation is deterministic and keeps running while you are away; the Creator's Report summarises what happened.
+- **The surface.** Choose **Descend to the surface**, pick a spot on the planet's map (or use "Nearest coast"), and you stand on the ground or the shore. Terrain comes from the same map as the planet seen from orbit. Day and night follow the planet's rotation, and the weather is local. The trees, grass, herds and fish you see follow the live population numbers. To move: drag to look around, scroll to zoom, right-drag or W A S D to walk, Shift to run. Esc returns to orbit.
+- **Miracles.** On the surface you can summon rain (boosts growth), calm the skies, make plants bloom, grant abundance to animals, or strike lightning. Lightning on a lifeless but habitable world can spark the first microbes.
+- **Existing saves keep working.** Life data is optional on planets, so universes created before this update load unchanged and can have life added straight away.
+- **Camera.** Closing a planet's or star's info box no longer zooms out, and you can zoom right down to the surface.
 
 ## What works today
 
@@ -128,7 +137,7 @@ Key principles, from GDD §13.2 and §22.2:
 - **Commands are the only way to create.** Manual and AI-originated commands both go through `parseCommand`, then `validateCommandRules`, then `executeCommand`. Approving a proposal executes the command stored on the server, so the client can't swap in a different one.
 - **Protected records.** There is no command type for laws, karma or souls. Laws are created only during Genesis and shown read-only.
 - **Deterministic.** All generation uses seeded RNG (`modules/universe/rng.ts`), and seeds are stored with every object.
-- **Honest UI.** Unfinished areas are labelled "Later". The Creator's Report states that no life exists yet instead of implying that something was simulated.
+- **Honest UI.** Unfinished areas are labelled "Later". The Creator's Report only reports life that the simulation actually produced.
 
 ## Storage: local development adapter (not production)
 
@@ -165,7 +174,8 @@ These follow GDD §20. All of them are configurable defaults in `lib/config/simu
 ## Known limitations
 
 - There is no authentication, and storage is single-user (see above).
-- Life, agents, civilisation, karma and the spiritual realm are not implemented. Their panels explain what is coming.
+- Intelligent agents, civilisation, karma and the spiritual realm are not implemented. Their panels explain what is coming.
+- Life is modelled as planet-wide populations per species type, not as individual creatures. The surface view draws a representative sample.
 - The event log grows without bound. Fine for MVP 1, but it will need paging or archiving later.
 - The built-in assistant understands a useful subset of English creation requests. Complex phrasing works better with Claude enabled.
 - Only one universe is simulated at a time, in the request that loads it. There are no background jobs yet (MVP 6).

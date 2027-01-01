@@ -1,6 +1,8 @@
 export interface AssistantContext {
   starSystems: { id: string; name: string; spectralClass: string; planetNames: string[] }[];
   selectedSystemId: string | null;
+  planets: { id: string; name: string; systemId: string; living: string[]; suitable: string[] }[];
+  selectedPlanetId: string | null;
   workshopUnlocked: boolean;
 }
 

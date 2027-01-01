@@ -284,6 +284,8 @@ function CameraRig() {
   const { system, planet } = findSelected(universe, selection);
   const focusId = planet?.id ?? system?.id ?? null;
   const desiredDistance = planet ? planetVisualRadius(planet) * 9 + 3 : system ? systemExtent(system) * 2.4 + 12 : 0;
+  // Let the player zoom right down to the surface of whatever is in focus.
+  const minDistance = planet ? planetVisualRadius(planet) * 1.08 : system ? starVisualRadius(system.star) * 1.25 : 1.5;
 
   useEffect(() => {
     // Approach planets from their day side (between the star and the planet), slightly above.
@@ -358,7 +360,8 @@ function CameraRig() {
       makeDefault
       enableDamping={!reducedMotion}
       dampingFactor={0.08}
-      minDistance={1.5}
+      minDistance={minDistance}
+      zoomSpeed={1.2}
       maxDistance={2600}
       screenSpacePanning
       keyEvents
@@ -370,7 +373,7 @@ function CameraRig() {
 }
 
 export default function CosmicScene() {
-  const { universe, select } = useGame();
+  const { universe, closeInspector } = useGame();
   const registry = useRef(new Map<string, THREE.Object3D>());
   const clockRef = useRef(universe.clock);
   useEffect(() => {
@@ -383,7 +386,7 @@ export default function CosmicScene() {
       camera={{ position: INITIAL_CAMERA.toArray(), fov: 50, near: 0.1, far: 8000 }}
       dpr={[1, 2]}
       gl={{ antialias: true, powerPreference: "high-performance" }}
-      onPointerMissed={() => select(null, false)}
+      onPointerMissed={closeInspector}
       aria-label="3D view of the universe"
     >
       <SceneContext.Provider value={shared}>

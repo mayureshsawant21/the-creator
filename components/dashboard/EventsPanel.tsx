@@ -10,6 +10,8 @@ const CATEGORY_STYLE: Record<EventCategory, string> = {
   simulation: "text-dim",
   assistant: "text-aura",
   report: "text-emerald-300",
+  life: "text-lime-300",
+  miracle: "text-amber-200",
 };
 
 const SOURCE_LABEL = { system: "Universe", "creator-manual": "You", "creator-assistant": "Assistant" };

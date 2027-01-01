@@ -1,12 +1,14 @@
 import { z } from "zod";
 import { GENERATION_LIMITS } from "@/lib/config/simulation";
+import { ARCHETYPE_IDS } from "@/modules/life/archetypes";
 import { CLIMATE_PROFILES, SPECTRAL_CLASSES } from "@/modules/universe/types";
 
 /**
  * Typed Creator commands (GDD §14.2). Every command - whether it comes from the
  * manual Workshop or from the AI assistant - is parsed with these schemas on
  * the server before anything executes. Unknown command types are rejected:
- * there is deliberately no command for editing universal laws, karma or souls.
+ * there is deliberately no command for editing universal laws, karma or souls,
+ * and miracles can change weather and populations but never a being's will.
  */
 
 const name = z
@@ -63,12 +65,34 @@ export const CreatePlanetSchema = z.object({
   parameters: PlanetParametersSchema,
 });
 
-export const CreatorCommandSchema = z.discriminatedUnion("type", [CreateStarSystemSchema, CreatePlanetSchema], {
+export const IntroduceSpeciesSchema = z.object({
+  type: z.literal("INTRODUCE_SPECIES"),
+  planetId: z.string().min(1, "A planet must be chosen."),
+  archetype: z.enum(ARCHETYPE_IDS as [string, ...string[]], { error: `Species type must be one of: ${ARCHETYPE_IDS.join(", ")}.` }),
+  name: name.optional(),
+});
+
+export const MIRACLES = ["rain", "calm", "bloom", "abundance", "lightning"] as const;
+export type MiracleKind = (typeof MIRACLES)[number];
+
+export const PerformMiracleSchema = z.object({
+  type: z.literal("PERFORM_MIRACLE"),
+  planetId: z.string().min(1, "A planet must be chosen."),
+  miracle: z.enum(MIRACLES, { error: `Miracle must be one of: ${MIRACLES.join(", ")}.` }),
+  location: z.object({
+    lat: z.number().min(-90).max(90),
+    lon: z.number().min(-180).max(360),
+  }),
+});
+
+export const CreatorCommandSchema = z.discriminatedUnion("type", [CreateStarSystemSchema, CreatePlanetSchema, IntroduceSpeciesSchema, PerformMiracleSchema], {
   error: "Unsupported command type.",
 });
 
 export type CreateStarSystemCommand = z.infer<typeof CreateStarSystemSchema>;
 export type CreatePlanetCommand = z.infer<typeof CreatePlanetSchema>;
+export type IntroduceSpeciesCommand = z.infer<typeof IntroduceSpeciesSchema>;
+export type PerformMiracleCommand = z.infer<typeof PerformMiracleSchema>;
 export type CreatorCommand = z.infer<typeof CreatorCommandSchema>;
 
 export interface SchemaResult {

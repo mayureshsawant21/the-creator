@@ -4,6 +4,7 @@ import { useState } from "react";
 import { GENERATION_LIMITS } from "@/lib/config/simulation";
 import { useGame, type PanelId } from "@/lib/client/store";
 import { Workshop } from "@/components/creator/Workshop";
+import { LifePanel } from "@/components/life/LifePanel";
 import { GenesisSequence } from "@/components/genesis/GenesisSequence";
 import { countObjects } from "@/modules/creator/rules";
 import { formatSimTime } from "@/modules/universe/clock";
@@ -101,7 +102,8 @@ function GenesisPanel({ onReplay }: { onReplay: () => void }) {
   const { universe } = useGame();
   const g = universe.genesis;
   const hasPlanet = universe.starSystems.some((s) => s.planets.length > 0);
-  const status = [g.powerDiscovered, Object.values(g.established).every(Boolean), g.workshopUnlocked, hasPlanet, false, false];
+  const hasLife = universe.starSystems.some((s) => s.planets.some((p) => p.life?.species.some((x) => x.status !== "extinct")));
+  const status = [g.powerDiscovered, Object.values(g.established).every(Boolean), g.workshopUnlocked, hasPlanet, hasLife, false];
   return (
     <div className="space-y-3">
       <ol className="space-y-2">
@@ -110,7 +112,7 @@ function GenesisPanel({ onReplay }: { onReplay: () => void }) {
             <span className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] ${status[i] ? "bg-glow/30 text-white" : "border border-line text-dim"}`}>{status[i] ? "✓" : i + 1}</span>
             <span className={status[i] ? "text-ink" : "text-dim"}>
               {c}
-              {i >= 4 && <span className="ml-1 text-[10px] uppercase tracking-wider text-dim">· later milestone</span>}
+              {i >= 5 && <span className="ml-1 text-[10px] uppercase tracking-wider text-dim">· later milestone</span>}
             </span>
           </li>
         ))}
@@ -124,7 +126,6 @@ function GenesisPanel({ onReplay }: { onReplay: () => void }) {
 }
 
 const COMING: Partial<Record<PanelId, { milestone: string; text: string }>> = {
-  life: { milestone: "MVP 2 · Living Planet", text: "Plants and animals, populations, food webs and reproduction on an explorable planet. Life may emerge naturally or be introduced directly." },
   civilisation: { milestone: "MVP 3–4 · Intelligent Life & Society", text: "Autonomous agents with needs, memories and relationships; communities and early civilisations that make their own choices." },
   spiritual: { milestone: "MVP 5 · Spiritual System", text: "Soul transition, the four realms, judgement under the Law of Consequence, rebirth and salvation." },
 };
@@ -249,6 +250,7 @@ export function SidePanel() {
     genesis: "Your progress through the story of creation.",
     laws: "The protected constitution of this universe.",
     settings: "Saves, accessibility and assistant.",
+    life: "Begin life, watch populations grow, and descend to the surface.",
   };
   return (
     <PanelFrame title={item.label} subtitle={subtitle[panel]} onClose={close}>
@@ -256,7 +258,8 @@ export function SidePanel() {
       {panel === "laws" && <LawsPanel />}
       {panel === "genesis" && <GenesisPanel onReplay={() => setReplay(true)} />}
       {panel === "settings" && <SettingsPanel />}
-      {(panel === "life" || panel === "civilisation" || panel === "spiritual") && <ComingLater id={panel} />}
+      {panel === "life" && <LifePanel />}
+      {(panel === "civilisation" || panel === "spiritual") && <ComingLater id={panel} />}
     </PanelFrame>
   );
 }

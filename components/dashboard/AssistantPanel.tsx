@@ -9,6 +9,8 @@ const EXAMPLES = [
   "Create a Sun-like star system named Aurora",
   "Create a planet with two moons, three continents, extensive oceans and a temperate climate",
   "Make a small frozen world with one moon",
+  "Start life on this planet",
+  "Plant forests on this world",
 ];
 
 interface Entry {
@@ -25,12 +27,12 @@ export function AssistantPanel() {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [entries, setEntries] = useState<Entry[]>([]);
-  const selectedSystem = findSelected(universe, selection).system;
+  const { system: selectedSystem, planet: selectedPlanet } = findSelected(universe, selection);
 
   async function ask(request: string) {
     if (!request.trim()) return;
     setBusy(true);
-    const res = await mutate(() => api.ask(universe.id, request, selectedSystem?.id ?? null));
+    const res = await mutate(() => api.ask(universe.id, request, selectedSystem?.id ?? null, selectedPlanet?.id ?? null));
     setBusy(false);
     if (!res) return;
     setText("");
@@ -46,9 +48,13 @@ export function AssistantPanel() {
     if (!res) return;
     setEntries((all) => all.map((e, i) => (i === index ? { ...e, outcome: action === "approve" ? "executed" : "cancelled", resultMessage: res.message } : e)));
     if (action === "approve" && res.createdId) {
-      const cmd = entry.response.proposal.command as { type?: string; systemId?: string };
+      const cmd = entry.response.proposal.command as { type?: string; systemId?: string; planetId?: string };
       if (cmd.type === "CREATE_PLANET" && cmd.systemId) select({ kind: "planet", systemId: cmd.systemId, id: res.createdId });
-      else select({ kind: "system", id: res.createdId });
+      else if (cmd.type === "CREATE_STAR_SYSTEM") select({ kind: "system", id: res.createdId });
+      else if (cmd.planetId) {
+        const host = res.universe.starSystems.find((s) => s.planets.some((p) => p.id === cmd.planetId));
+        if (host) select({ kind: "planet", systemId: host.id, id: cmd.planetId }, false);
+      }
     }
   }
 
@@ -104,7 +110,7 @@ export function AssistantPanel() {
             <input
               id="assistant-input"
               className="field flex-1"
-              placeholder={selectedSystem ? `Describe a planet for ${selectedSystem.name}, or a new star system…` : "Describe a star system or planet to create…"}
+              placeholder={selectedPlanet ? `Ask for life on ${selectedPlanet.name}, e.g. “add fish to the oceans”…` : selectedSystem ? `Describe a planet for ${selectedSystem.name}, or a new star system…` : "Describe a star system, planet or life to create…"}
               value={text}
               maxLength={600}
               onChange={(e) => setText(e.target.value)}

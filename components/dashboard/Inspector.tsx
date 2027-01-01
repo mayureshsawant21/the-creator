@@ -1,6 +1,7 @@
 "use client";
 
 import { findSelected, useGame } from "@/lib/client/store";
+import { LifeSummary } from "@/components/life/LifeSummary";
 import { formatSimTime } from "@/modules/universe/clock";
 
 function Row({ label, value }: { label: string; value: string }) {
@@ -14,7 +15,7 @@ function Row({ label, value }: { label: string; value: string }) {
 
 /** Contextual inspector for the selected object (GDD §22.4). Shows observed data only. */
 export function Inspector() {
-  const { universe, selection, select, overview } = useGame();
+  const { universe, selection, select, closeInspector, setPanel } = useGame();
   const { system, planet } = findSelected(universe, selection);
   if (!system) return null;
   const s = system.star;
@@ -26,7 +27,7 @@ export function Inspector() {
           <p className="holo-text text-[10px] text-aura">{planet ? "Planet" : "Star system"}</p>
           <h2 className="mt-0.5 text-base text-white">{planet?.name ?? system.name}</h2>
         </div>
-        <button className="btn px-2 py-0.5 text-xs" onClick={overview} aria-label="Close inspector and return to overview">
+        <button className="btn px-2 py-0.5 text-xs" onClick={closeInspector} aria-label="Close inspector (the view stays where it is)" title="Close (the view stays where it is)">
           ✕
         </button>
       </div>
@@ -50,8 +51,11 @@ export function Inspector() {
               <Row label="Formed" value={formatSimTime(planet.createdAtSimMinutes)} />
               <Row label="Seed" value={String(planet.seed)} />
             </dl>
-            <p className="mt-3 rounded-md border border-line bg-white/5 p-2 text-dim">Life: none. Biology is not simulated until the Living Planet milestone.</p>
-            <button className="btn mt-3 w-full" onClick={() => select({ kind: "system", id: system.id })}>
+            <LifeSummary planet={planet} systemId={system.id} />
+            <button className="btn mt-2 w-full" onClick={() => setPanel("life")}>
+              ❦ Life on {planet.name}
+            </button>
+            <button className="btn mt-2 w-full" onClick={() => select({ kind: "system", id: system.id })}>
               ← View {system.name}
             </button>
           </>

@@ -78,7 +78,8 @@ export const api = {
     post<{ universe: Universe }>(`${base(id)}/clock`, body),
   preview: (id: string, command: unknown) => post<PreviewResponse>(`${base(id)}/commands/preview`, { command }),
   execute: (id: string, command: unknown) => post<{ universe: Universe; createdId: string; message: string }>(`${base(id)}/commands`, { command }),
-  ask: (id: string, text: string, selectedSystemId: string | null) => post<AssistantResponse>(`${base(id)}/assistant`, { text, selectedSystemId }),
+  ask: (id: string, text: string, selectedSystemId: string | null, selectedPlanetId: string | null = null) =>
+    post<AssistantResponse>(`${base(id)}/assistant`, { text, selectedSystemId, selectedPlanetId }),
   resolveProposal: (id: string, proposalId: string, action: "approve" | "cancel") =>
     post<{ universe: Universe; message: string; createdId?: string }>(`${base(id)}/proposals/${encodeURIComponent(proposalId)}`, { action }),
 };
