@@ -37,6 +37,21 @@ body {
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4), 0 20px 60px -20px rgba(40, 80, 200, 0.35);
 }
 
+/* Buttons that float over the 3D world and must stay readable on a bright sky. */
+.btn.btn-hud {
+  background: rgba(10, 14, 30, 0.82);
+  border-color: rgba(143, 180, 255, 0.35);
+  color: #e6ecff;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+.btn.btn-hud:hover:not(:disabled) {
+  background: rgba(30, 40, 80, 0.9);
+}
+.btn.btn-hud.btn-primary {
+  background: linear-gradient(135deg, rgba(90, 120, 220, 0.9), rgba(150, 110, 230, 0.9));
+}
+
 .holo-text {
   font-family: var(--font-display);
   letter-spacing: 0.32em;

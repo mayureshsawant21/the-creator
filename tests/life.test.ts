@@ -183,3 +183,87 @@ describe("miracles", () => {
     expect(() => executeCommand(universe, { type: "PERFORM_MIRACLE", planetId, miracle: "resurrect", location: { lat: 0, lon: 0 } }, "creator-manual", T0)).toThrow(CommandRejectedError);
   });
 });
+
+describe("more miracles", () => {
+  const miracle = (u: Universe, planetId: string, kind: string, lat = 10, lon = 20) =>
+    executeCommand(u, { type: "PERFORM_MIRACLE", planetId, miracle: kind, location: { lat, lon } } as never, "creator-manual", T0).universe;
+  const fillOf = (u: Universe, id: string, archetype: string) => planetOf(u, id).life!.species.find((s) => s.archetype === archetype)!.fill;
+
+  function living() {
+    const { universe, planetId } = withPlanet();
+    let u = introduce(universe, planetId, "grasses");
+    u = advance(u, 20);
+    u = introduce(u, planetId, "grazers");
+    u = advance(u, 5);
+    return { u, planetId };
+  }
+
+  it("plague halves animals less than it touches plants: only animals are hurt", () => {
+    const { u, planetId } = living();
+    const after = miracle(u, planetId, "plague");
+    expect(fillOf(after, planetId, "grazers")).toBeCloseTo(fillOf(u, planetId, "grazers") * 0.6, 6);
+    expect(fillOf(after, planetId, "grasses")).toBe(fillOf(u, planetId, "grasses"));
+    expect(after.events.at(-1)).toMatchObject({ type: "MIRACLE_PERFORMED", category: "miracle" });
+  });
+
+  it("a meteor halves every population but never wipes one out in a single blow", () => {
+    const { u, planetId } = living();
+    const after = miracle(u, planetId, "meteor");
+    for (const s of planetOf(after, planetId).life!.species) expect(s.fill).toBeGreaterThan(0);
+    expect(fillOf(after, planetId, "grasses")).toBeCloseTo(fillOf(u, planetId, "grasses") * 0.5, 6);
+  });
+
+  it("heal raises weak populations to 15% of their habitat", () => {
+    const { u, planetId } = living();
+    const hurt = miracle(miracle(u, planetId, "meteor"), planetId, "meteor");
+    const healed = miracle(hurt, planetId, "heal");
+    const p = planetOf(healed, planetId);
+    for (const s of p.life!.species) expect(s.fill).toBeGreaterThanOrEqual(habitatSuitability(p, s.archetype) * 0.15 - 1e-9);
+  });
+
+  it("raise the fallen brings back an extinct species, and is refused when none died", () => {
+    const { u, planetId } = living();
+    expect(validateCommandRules(u, { type: "PERFORM_MIRACLE", planetId, miracle: "revive", location: { lat: 0, lon: 0 } }).errors.join(" ")).toMatch(/No species have died out/);
+    const dead = {
+      ...u,
+      starSystems: u.starSystems.map((s) => ({
+        ...s,
+        planets: s.planets.map((p) => (p.id !== planetId ? p : { ...p, life: { ...p.life!, species: p.life!.species.map((x) => (x.archetype === "grazers" ? { ...x, fill: 0, status: "extinct" as const } : x)) } })),
+      })),
+    };
+    const revived = miracle(dead, planetId, "revive");
+    const g = planetOf(revived, planetId).life!.species.find((s) => s.archetype === "grazers")!;
+    expect(g.status).toBe("growing");
+    expect(g.fill).toBeGreaterThan(0);
+  });
+
+  it("warming and cooling shift the world's temperature and change what can live there", () => {
+    const { universe, planetId } = withPlanet({ climateProfile: "temperate" });
+    const before = habitatSuitability(planetOf(universe, planetId), "forest");
+    let u = universe;
+    for (let i = 0; i < 8; i++) u = miracle(u, planetId, "cool");
+    const p = planetOf(u, planetId);
+    expect(p.life!.tempShiftK).toBe(-40);
+    expect(habitatSuitability(p, "forest")).toBeLessThan(before);
+    expect(validateCommandRules(u, { type: "PERFORM_MIRACLE", planetId, miracle: "cool", location: { lat: 0, lon: 0 } }).ok).toBe(false);
+    expect(planetOf(miracle(u, planetId, "warm"), planetId).life!.tempShiftK).toBe(-35);
+  });
+
+  it("weather miracles show up in the local weather: flood, drought, blizzard, aurora, rainbow", () => {
+    const { u, planetId } = living();
+    const at = (kind: string) => weatherAt(planetOf(miracle(u, planetId, kind, 5, 350), planetId), u.clock.simMinutes + 60, 6, 2);
+    expect(at("flood")).toMatchObject({ raining: true, flood: true });
+    expect(at("drought")).toMatchObject({ raining: false, drought: true, cloud: 0 });
+    expect(at("blizzard")).toMatchObject({ snowing: true });
+    expect(at("aurora").aurora).toBe(true);
+    expect(at("rainbow").rainbow).toBe(true);
+  });
+
+  it("drought slows land plants", () => {
+    const { universe, planetId } = withPlanet();
+    const u = introduce(universe, planetId, "grasses");
+    const normal = fillOf(advance(u, 1), planetId, "grasses");
+    const dry = fillOf(advance(miracle(u, planetId, "drought"), 1), planetId, "grasses");
+    expect(dry).toBeLessThan(normal);
+  });
+});

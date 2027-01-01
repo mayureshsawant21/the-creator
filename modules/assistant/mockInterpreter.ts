@@ -100,7 +100,7 @@ const SPECIES_WORDS: [SpeciesArchetype, RegExp][] = [
   ["sea-hunters", /\b(sharks?|whales?|orcas?|sea hunters?|sea predators?)\b/],
 ];
 const GENERIC_LIFE = /\b(life|living things|species|biology|ecosystem)\b/;
-const MIRACLE_WORDS = /\b(rain|storm|lightning|thunder|bloom|miracle|calm the|clear the sky|abundance)\b/;
+const MIRACLE_WORDS = /\b(rain|storm|lightning|thunder|bloom|miracle|calm the|clear the sky|abundance|flood|drought|blizzard|earthquake|plague|meteor|wildfire|fire|aurora|rainbow|heal|revive|resurrect|warm the|cool the)\b/;
 const PROTECTED_WORDS = /\b(karma|karmic|soul|souls|afterlife|judg(e)?ment|salvation|moksha|universal law|laws? of)\b/;
 
 export class MockInterpreter implements Interpreter {

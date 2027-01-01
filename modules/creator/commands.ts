@@ -72,7 +72,14 @@ export const IntroduceSpeciesSchema = z.object({
   name: name.optional(),
 });
 
-export const MIRACLES = ["rain", "calm", "bloom", "abundance", "lightning"] as const;
+export const MIRACLES = [
+  // Blessings
+  "rain", "calm", "bloom", "abundance", "heal", "revive", "warm", "cool",
+  // Wrath
+  "lightning", "wildfire", "flood", "drought", "blizzard", "earthquake", "plague", "meteor",
+  // Wonders
+  "aurora", "rainbow",
+] as const;
 export type MiracleKind = (typeof MIRACLES)[number];
 
 export const PerformMiracleSchema = z.object({

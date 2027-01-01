@@ -114,7 +114,7 @@ export interface Species {
 }
 
 export interface LifeEffect {
-  kind: "rain" | "calm";
+  kind: "rain" | "calm" | "flood" | "drought" | "blizzard" | "aurora" | "rainbow";
   untilSimMinutes: number;
   /** Where on the planet the miracle was performed (degrees). */
   lat: number;
@@ -129,6 +129,8 @@ export interface PlanetLife {
   effects: LifeEffect[];
   /** Natural emergence was checked and either happened or was ruled out. */
   emergenceResolved: boolean;
+  /** Warming (+) or cooling (-) the Creator has applied to the whole world, in kelvin. Absent in older saves. */
+  tempShiftK?: number;
 }
 
 export interface Planet {

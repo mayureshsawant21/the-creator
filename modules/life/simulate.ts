@@ -15,6 +15,11 @@ const EARTH_OCEAN = 0.71;
 
 export const emptyLife = (simMinutes: number): PlanetLife => ({ species: [], lastSimMinutes: simMinutes, effects: [], emergenceResolved: false });
 
+/** The planet's equilibrium temperature plus any warming or cooling the Creator applied. */
+export function worldTempK(planet: Planet): number {
+  return planet.derived.equilibriumTempK + (planet.life?.tempShiftK ?? 0);
+}
+
 /** How well an archetype can live on this planet, 0 (impossible) to 1 (ideal). */
 export function habitatSuitability(planet: Planet, archetype: SpeciesArchetype): number {
   const info = ARCHETYPES[archetype];
@@ -22,7 +27,7 @@ export function habitatSuitability(planet: Planet, archetype: SpeciesArchetype):
   const area = info.habitat === "ocean" ? ocean : 1 - ocean;
   if (area < 0.02) return 0;
   const tolerance = archetype === "microbes" ? 140 : 55;
-  const t = planet.derived.equilibriumTempK;
+  const t = worldTempK(planet);
   const temperature = Math.max(0, Math.min(1, 1 - (Math.max(0, Math.abs(t - 280) - tolerance) / 70)));
   const zone = planet.derived.inHabitableZone ? 1 : 0.8;
   return Math.round(info.climate[planet.parameters.climateProfile] * temperature * zone * 1000) / 1000;
@@ -35,7 +40,7 @@ export function suitabilityReason(planet: Planet, archetype: SpeciesArchetype): 
   if (info.habitat === "land" && 1 - ocean < 0.02) return `${info.label} need land, and ${planet.name} is almost entirely ocean.`;
   if (info.climate[planet.parameters.climateProfile] === 0) return `${info.label} cannot survive a ${planet.parameters.climateProfile} climate.`;
   if (habitatSuitability(planet, archetype) === 0) {
-    const t = planet.derived.equilibriumTempK;
+    const t = Math.round(worldTempK(planet));
     return `${planet.name} is too ${t > 280 ? "hot" : "cold"} (${t - 273} °C) for ${info.label.toLowerCase()}.`;
   }
   return null;
@@ -58,7 +63,16 @@ export function livingSpecies(planet: Planet): Species[] {
 }
 
 export function rainActive(life: PlanetLife, simMinutes: number) {
-  return life.effects.some((e) => e.kind === "rain" && e.untilSimMinutes > simMinutes);
+  return life.effects.some((e) => (e.kind === "rain" || e.kind === "flood") && e.untilSimMinutes > simMinutes);
+}
+
+export function droughtActive(life: PlanetLife, simMinutes: number) {
+  return life.effects.some((e) => e.kind === "drought" && e.untilSimMinutes > simMinutes);
+}
+
+interface GrowthMods {
+  rain: boolean;
+  drought: boolean;
 }
 
 function statusFor(s: Species, cap: number): SpeciesStatus {
@@ -101,7 +115,7 @@ export function newSpecies(planet: Planet, archetype: SpeciesArchetype, simMinut
 }
 
 /** One explicit step of `dtDays` for every living species. */
-function step(planet: Planet, species: Species[], dtDays: number, boost: number): number[] {
+function step(planet: Planet, species: Species[], dtDays: number, mods: GrowthMods): number[] {
   const caps = species.map((s) => habitatSuitability(planet, s.archetype));
   const fills = species.map((s) => (isAlive(s) ? s.fill : 0));
   const next = fills.slice();
@@ -112,7 +126,8 @@ function step(planet: Planet, species: Species[], dtDays: number, boost: number)
     let cap = caps[i]!;
     let r = info.growthPerDay;
     if (info.trophic === "producer") {
-      r *= boost;
+      if (mods.rain) r *= LIFE_CONFIG.rainGrowthBoost;
+      if (mods.drought && info.habitat === "land") r *= LIFE_CONFIG.droughtGrowthFactor;
     } else {
       // Food available: how full the populations it eats are, relative to their own habitat.
       let food = 0;
@@ -170,7 +185,7 @@ export function simulateLife(planet: Planet, toSim: number): { life: PlanetLife 
   let species = life.species.map((s) => ({ ...s }));
   for (let k = 0; k < steps; k++) {
     const sim = from + k * dt * MINUTES_PER_DAY;
-    const fills = step(planet, species, dt, rainActive(life, sim) ? LIFE_CONFIG.rainGrowthBoost : 1);
+    const fills = step(planet, species, dt, { rain: rainActive(life, sim), drought: droughtActive(life, sim) });
     species = species.map((s, i) => {
       if (!isAlive(s)) return s;
       const fill = fills[i]! < LIFE_CONFIG.extinctionFill ? 0 : fills[i]!;
@@ -195,22 +210,44 @@ export function simulateLife(planet: Planet, toSim: number): { life: PlanetLife 
   return { life: { ...life, species, lastSimMinutes: toSim, effects: life.effects.filter((e) => e.untilSimMinutes > toSim) }, events };
 }
 
-/** Deterministic local weather (GDD §9.2 "simple weather"), in 6-hour blocks. */
+const WEATHER_KINDS = new Set(["rain", "calm", "flood", "drought", "blizzard"]);
+
+/** Deterministic local weather (GDD §9.2 "simple weather"), in 6-hour blocks, plus any miracles nearby. */
 export function weatherAt(planet: Planet, simMinutes: number, lat: number, lon: number) {
   const block = Math.floor(simMinutes / 360);
   const region = `${Math.round(lat / 15)}:${Math.round(lon / 15)}`;
   const rng = createRng(deriveSeed(planet.seed, `weather-${block}-${region}`));
   const humidity = { temperate: 0.45, tropical: 0.7, oceanic: 0.65, arid: 0.1, frozen: 0.3, volcanic: 0.2 }[planet.parameters.climateProfile];
-  const cloud = Math.min(1, rng.next() * 0.6 + humidity * 0.6);
+  let cloud = Math.min(1, rng.next() * 0.6 + humidity * 0.6);
   let raining = rng.next() < humidity * 0.5;
-  const effects = planet.life?.effects.filter((e) => e.untilSimMinutes > simMinutes && Math.abs(e.lat - lat) < 20 && Math.abs(e.lon - lon) < 20) ?? [];
-  const miracle = effects.at(-1)?.kind ?? null;
-  if (miracle === "rain") raining = true;
-  if (miracle === "calm") raining = false;
+  const dLon = (a: number, b: number) => Math.abs((((a - b) % 360) + 540) % 360 - 180);
+  const near = planet.life?.effects.filter((e) => e.untilSimMinutes > simMinutes && Math.abs(e.lat - lat) < 20 && dLon(e.lon, lon) < 20) ?? [];
+  const weather = near.filter((e) => WEATHER_KINDS.has(e.kind)).at(-1)?.kind ?? null;
+  const cold = worldTempK(planet) < 262 || planet.parameters.climateProfile === "frozen";
+  let snowing = false;
+  if (weather === "rain" || weather === "flood") {
+    raining = true;
+    cloud = Math.max(cloud, weather === "flood" ? 0.95 : 0.85);
+  } else if (weather === "calm") {
+    raining = false;
+    cloud = 0.05;
+  } else if (weather === "drought") {
+    raining = false;
+    cloud = 0;
+  } else if (weather === "blizzard") {
+    raining = true;
+    snowing = true;
+    cloud = 1;
+  }
+  if (raining && cold) snowing = true;
   return {
-    cloud: miracle === "rain" ? Math.max(cloud, 0.85) : miracle === "calm" ? 0.05 : cloud,
+    cloud,
     raining,
-    snowing: raining && planet.parameters.climateProfile === "frozen",
-    byMiracle: miracle,
+    snowing,
+    byMiracle: weather,
+    flood: weather === "flood",
+    drought: weather === "drought",
+    aurora: near.some((e) => e.kind === "aurora"),
+    rainbow: near.some((e) => e.kind === "rainbow"),
   };
 }

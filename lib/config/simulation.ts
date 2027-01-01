@@ -69,4 +69,22 @@ export const LIFE_CONFIG = {
   bloomFill: 0.2,
   /** Abundance: fraction of habitat capacity added to each animal population. */
   abundanceFill: 0.1,
+  /** Heal: every living population is raised to at least this fraction of its habitat capacity. */
+  healFill: 0.15,
+  /** Warm / Cool the world: kelvin per miracle, and the furthest the world can be pushed. */
+  tempStepK: 5,
+  maxTempShiftK: 40,
+  /** Growth multiplier for land plants during a drought. */
+  droughtGrowthFactor: 0.3,
+  /** Drought lasts longer than ordinary miracle weather. */
+  droughtMinutes: 48 * 60,
+  /** Fraction of each affected population lost to a destructive miracle. */
+  losses: {
+    wildfire: { landPlants: 0.3, landAnimals: 0.1 },
+    flood: { land: 0.1, oceanPlants: -0.1 },
+    blizzard: { landPlants: 0.1, landAnimals: 0.05 },
+    earthquake: { landAnimals: 0.05 },
+    plague: { animals: 0.4 },
+    meteor: { all: 0.5 },
+  },
 } as const;
