@@ -13,10 +13,21 @@ export class ApiError extends Error {
   }
 }
 
+type Transport = (url: string, init: RequestInit) => Promise<Response>;
+
+/**
+ * The browser edition installs an in-page transport that runs the same route
+ * handlers locally; the normal build talks to the server with fetch.
+ */
+declare global {
+  var __creatorLocalTransport: Transport | undefined;
+}
+
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   let response: Response;
+  const transport: Transport = globalThis.__creatorLocalTransport ?? ((u, i) => fetch(u, i));
   try {
-    response = await fetch(url, {
+    response = await transport(url, {
       ...init,
       headers: { "content-type": "application/json", ...(init?.headers ?? {}) },
       cache: "no-store",

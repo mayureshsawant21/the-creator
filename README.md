@@ -53,6 +53,22 @@ About the Claude assistant:
 - Claude Opus 5.6 requires 30-day data retention on the API account. If your organisation uses zero data retention, set `CREATOR_ASSISTANT_MODEL=claude-opus-5-5`.
 - The assistant endpoint is rate-limited to 12 requests per minute per client.
 
+## Browser edition (no install)
+
+`npm run build:browser` writes a static copy of the game to `dist-browser/`
+(`index.html`, `app.js`, `app.css`). It runs the same route handlers and game
+logic inside the page instead of on a server, and saves universes in that
+browser's localStorage. Open it from any static host; nothing else is needed.
+
+Differences from the server edition:
+
+- Saves stay in that one browser. Clearing site data erases them, and they do
+  not move between devices.
+- The Creator Assistant is always the built-in one. The Claude assistant
+  needs a server so the API key never reaches the browser.
+- Offline catch-up still works: time is worked out from timestamps when the
+  page opens.
+
 ## Scripts
 
 | Command | What it does |
