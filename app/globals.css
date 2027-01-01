@@ -1,0 +1,150 @@
+@import "tailwindcss";
+@source not "../game";
+@source not "../dist-browser";
+
+@theme {
+  --color-void: #03040a;
+  --color-abyss: #070a16;
+  --color-panel: rgba(10, 16, 34, 0.78);
+  --color-line: rgba(140, 170, 255, 0.16);
+  --color-glow: #8fb4ff;
+  --color-aura: #c9a8ff;
+  --color-ember: #ffcf8a;
+  --color-ink: #dfe7ff;
+  --color-dim: #8d99bd;
+  --font-display: "Cinzel", "Trajan Pro", "Palatino Linotype", Georgia, serif;
+}
+
+html,
+body {
+  height: 100%;
+  background: var(--color-void);
+  color: var(--color-ink);
+}
+
+body {
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+
+@layer components {
+.panel {
+  background: var(--color-panel);
+  border: 1px solid var(--color-line);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4), 0 20px 60px -20px rgba(40, 80, 200, 0.35);
+}
+
+/* Buttons that float over the 3D world and must stay readable on a bright sky. */
+.btn.btn-hud {
+  background: rgba(10, 14, 30, 0.82);
+  border-color: rgba(143, 180, 255, 0.35);
+  color: #e6ecff;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+.btn.btn-hud:hover:not(:disabled) {
+  background: rgba(30, 40, 80, 0.9);
+}
+.btn.btn-hud.btn-primary {
+  background: linear-gradient(135deg, rgba(90, 120, 220, 0.9), rgba(150, 110, 230, 0.9));
+}
+
+.holo-text {
+  font-family: var(--font-display);
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--color-line);
+  padding: 0.4rem 0.8rem;
+  font-size: 0.85rem;
+  color: var(--color-ink);
+  background: rgba(143, 180, 255, 0.06);
+  transition: background 150ms, border-color 150ms, opacity 150ms;
+}
+.btn:hover:not(:disabled) {
+  background: rgba(143, 180, 255, 0.16);
+  border-color: rgba(143, 180, 255, 0.4);
+}
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.btn-primary {
+  background: linear-gradient(135deg, rgba(143, 180, 255, 0.35), rgba(201, 168, 255, 0.35));
+  border-color: rgba(170, 190, 255, 0.55);
+}
+.btn-primary:hover:not(:disabled) {
+  background: linear-gradient(135deg, rgba(143, 180, 255, 0.5), rgba(201, 168, 255, 0.5));
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-glow);
+  outline-offset: 2px;
+}
+
+.field {
+  width: 100%;
+  border-radius: 0.45rem;
+  border: 1px solid var(--color-line);
+  background: rgba(3, 6, 16, 0.7);
+  padding: 0.4rem 0.6rem;
+  font-size: 0.85rem;
+  color: var(--color-ink);
+}
+
+input[type="range"] {
+  accent-color: var(--color-glow);
+}
+}
+
+@keyframes genesis-fade {
+  from { opacity: 0; transform: translateY(6px); filter: blur(4px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+.genesis-line {
+  animation: genesis-fade 1.8s ease forwards;
+  opacity: 0;
+}
+
+@keyframes light-pulse {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 30px 8px rgba(255, 246, 220, 0.55), 0 0 90px 30px rgba(160, 190, 255, 0.25); }
+  50% { transform: scale(1.25); box-shadow: 0 0 50px 14px rgba(255, 246, 220, 0.8), 0 0 140px 50px rgba(160, 190, 255, 0.35); }
+}
+.first-light {
+  animation: light-pulse 3.2s ease-in-out infinite;
+}
+
+@keyframes burst {
+  from { transform: scale(0.2); opacity: 1; }
+  to { transform: scale(40); opacity: 0; }
+}
+.burst {
+  animation: burst 1.6s ease-out forwards;
+}
+
+.reduced-motion *,
+.reduced-motion *::before,
+.reduced-motion *::after {
+  animation-duration: 1ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 1ms !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .first-light { animation: none; }
+}
+
+.scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(143, 180, 255, 0.3) transparent;
+}
