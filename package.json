@@ -12,7 +12,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "check": "npm run typecheck && npm run lint && npm run test",
-    "build:browser": "node scripts/build-browser.mjs"
+    "build:browser": "node scripts/build-browser.mjs",
+    "build:pages": "node scripts/build-browser.mjs --pages"
   },
   "engines": {
     "node": ">=20.9"

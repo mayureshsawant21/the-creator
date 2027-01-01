@@ -60,6 +60,11 @@ About the Claude assistant:
 logic inside the page instead of on a server, and saves universes in that
 browser's localStorage. Open it from any static host; nothing else is needed.
 
+`npm run build:pages` also copies it to the repository root (`index.html`,
+`game/`, `.nojekyll`), so GitHub Pages serves the game at
+https://mayureshsawant21.github.io/the-creator/. Rerun it and commit after
+changing the game, or Pages keeps serving the older build.
+
 Differences from the server edition:
 
 - Saves stay in that one browser. Clearing site data erases them, and they do

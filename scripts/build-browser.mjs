@@ -70,4 +70,15 @@ const html = `<!DOCTYPE html>
 </html>
 `;
 await writeFile(path.join(out, "index.html"), html);
+// --pages: also publish to the repo root for GitHub Pages (index.html + game/).
+if (process.argv.includes("--pages")) {
+  const game = path.join(root, "game");
+  await rm(game, { recursive: true, force: true });
+  await mkdir(game, { recursive: true });
+  await writeFile(path.join(game, "app.js"), js.outputFiles[0].contents);
+  await writeFile(path.join(game, "app.css"), css.css);
+  await writeFile(path.join(root, "index.html"), html.replace('href="app.css"', 'href="game/app.css"').replace('src="app.js"', 'src="game/app.js"'));
+  await writeFile(path.join(root, ".nojekyll"), "");
+  console.log("GitHub Pages copy written to index.html and game/");
+}
 console.log(`Browser edition written to ${path.relative(root, out)}/ (app.js ${(js.outputFiles[0].contents.length / 1024).toFixed(0)} KB, app.css ${(css.css.length / 1024).toFixed(0)} KB)`);

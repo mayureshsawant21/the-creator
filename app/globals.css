@@ -1,4 +1,6 @@
 @import "tailwindcss";
+@source not "../game";
+@source not "../dist-browser";
 
 @theme {
   --color-void: #03040a;
